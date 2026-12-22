@@ -4,7 +4,7 @@
 |---|---|
 | Sistema | Andrômeda |
 | Módulo | Financeiro: licenças, contas a receber e integração com Mercado Pago |
-| Status | Regras de negócio definidas — falta só confirmar a cobrança automática no cartão (seção 9) |
+| Status | Regras de negócio definidas — pronto para desenvolvimento |
 | Data | 22/12/2026 |
 
 ## 0. Regras de negócio definidas
@@ -14,7 +14,9 @@
 | Liberação da licença | A licença paga **só é liberada após o pagamento confirmado**. |
 | Período gratuito | Todo cliente novo tem **30 dias gratuitos**, mas **precisa cadastrar um cartão** para começar. |
 | Plano | Plano único: **R$ 49,90 por mês**, **sem limite de usuários**. Após os 30 dias gratuitos, o cliente paga a mensalidade para continuar usando. |
+| Cobrança | **Automática no cartão cadastrado** (assinatura do Mercado Pago), no dia do vencimento. Se o cartão for recusado, entra a carência e o cliente pode pagar por link, Pix ou boleto. |
 | Pagamento na carência | O novo mês conta a partir do **vencimento anterior**, e não da data do pagamento. |
+| Pagamento após suspensão | O novo mês conta a partir da **data do pagamento**. |
 | Estorno | A licença é **suspensa**. |
 | Revendedores | **Não há** revendedores nem comissões. |
 | Avisos antes do vencimento | Aviso **dentro do Andrômeda** de que a licença irá expirar em **5, 4, 3, 2 e 1 dia(s)**. |
@@ -125,7 +127,7 @@ Relação: **Cliente 1—N Licenças**; **Licença 1—N Títulos** (um por per�
 
 **Decidido:** a licença paga só é liberada após o pagamento confirmado. Se o cliente estiver suspenso, a reativação é automática assim que o pagamento é aprovado.
 
-**Contagem do novo período (decidido):** quem paga durante a carência tem o novo mês contado a partir do **vencimento anterior**, e não da data do pagamento, para não ganhar dias extras. Exemplo: venceu em 10/03 e pagou em 13/03 → a licença vale até 10/04. Para quem já estava suspenso, o novo mês conta a partir da data do pagamento (sugestão; o cliente suspenso não usou o sistema).
+**Contagem do novo período (decidido):** quem paga durante a carência tem o novo mês contado a partir do **vencimento anterior**, e não da data do pagamento, para não ganhar dias extras. Exemplo: venceu em 10/03 e pagou em 13/03 → a licença vale até 10/04. Para quem já estava suspenso, o novo mês conta a partir da **data do pagamento** (decidido), pois o cliente suspenso não usou o sistema. Exemplo: suspenso em 15/03 e pagou em 20/03 → a licença vale até 20/04.
 
 ## 5. Requisitos funcionais
 
@@ -189,7 +191,7 @@ Pagamento recebido fora do Mercado Pago (ex.: transferência direta) pode ter ba
 ### RF09 — Renovação mensal
 A licença é mensal, R$ 49,90, sem limite de usuários. A cada mês, 5 dias antes do vencimento, o sistema gera o título e a cobrança do mês seguinte (RF01).
 
-**Cobrança automática no cartão (recomendado, a confirmar):** como o cliente já cadastra o cartão no início, a mensalidade pode ser cobrada automaticamente nesse cartão no dia do vencimento, usando a **assinatura do Mercado Pago** (que já suporta período gratuito de 30 dias). Nesse caso:
+**Cobrança automática no cartão (decidido):** como o cliente já cadastra o cartão no início, a mensalidade pode ser cobrada automaticamente nesse cartão no dia do vencimento, usando a **assinatura do Mercado Pago** (que já suporta período gratuito de 30 dias). Nesse caso:
 - de D-5 a D-1 o aviso passa a ser "Sua mensalidade de R$ 49,90 será cobrada no cartão final XXXX em N dia(s)";
 - se a cobrança no cartão for aprovada, a licença renova sem nenhuma ação do cliente e não entra em carência;
 - se for recusada, a licença entra em carência normalmente e o cliente recebe os avisos com link/Pix/boleto para pagar por outro meio ou trocar o cartão.
@@ -251,12 +253,11 @@ Quando a licença for vendida pelo Mercado Livre, o sistema importa o pedido (po
 - Envio de e-mail: serviço de e-mail transacional (remetente com domínio próprio).
 - Envio de WhatsApp: **WhatsApp Business API** (oficial, via Meta ou parceiro), com modelos de mensagem aprovados para cobrança. Envio por WhatsApp pessoal não é recomendado (risco de bloqueio do número).
 
-## 9. Pontos em aberto (para decisão)
+## 9. Decisões de negócio
 
-1. **Cobrança automática no cartão:** a mensalidade é debitada automaticamente no cartão cadastrado (recomendado, RF09) ou o cliente paga manualmente todo mês pelo link/Pix/boleto?
-2. **Cliente suspenso que paga:** o novo mês conta a partir da data do pagamento (sugerido) ou do vencimento antigo?
+Não há pontos em aberto.
 
-**Já decididos (22/12/2026):** liberação só após pagamento; 30 dias gratuitos com cartão cadastrado; plano único de R$ 49,90/mês sem limite de usuários; avisos de 5 a 1 dia antes; carência de 5 dias com aviso da data de suspensão; suspensão automática; pagamento na carência conta do vencimento anterior; estorno suspende a licença; sem revendedores ou comissões; cobrança no sistema, por e-mail e WhatsApp; nota fiscal só na fase do CNPJ.
+**Já decididos (22/12/2026):** liberação só após pagamento; 30 dias gratuitos com cartão cadastrado; cobrança automática mensal no cartão, com carência e link/Pix/boleto se o cartão for recusado; pagamento após suspensão conta da data do pagamento; plano único de R$ 49,90/mês sem limite de usuários; avisos de 5 a 1 dia antes; carência de 5 dias com aviso da data de suspensão; suspensão automática; pagamento na carência conta do vencimento anterior; estorno suspende a licença; sem revendedores ou comissões; cobrança no sistema, por e-mail e WhatsApp; nota fiscal só na fase do CNPJ.
 
 ## 10. Fases sugeridas
 
@@ -273,6 +274,9 @@ Quando a licença for vendida pelo Mercado Livre, o sistema importa o pedido (po
 - O título da mensalidade é de R$ 49,90, e o número de usuários do cliente não é limitado.
 - Pagamento feito durante a carência estende a licença a partir do vencimento anterior.
 - Um estorno (`refunded`) suspende a licença.
+- No vencimento, a mensalidade é cobrada automaticamente no cartão de teste; aprovada, a licença renova sem entrar em carência.
+- Com o cartão recusado, a licença entra em carência e os avisos trazem link/Pix/boleto.
+- Pagamento feito com a licença suspensa reativa a licença por 30 dias a contar da data do pagamento.
 - No D-5 do fim do período gratuito é gerado título PENDENTE e cobrança no Mercado Pago (ambiente de teste).
 - De D-5 a D-1 o sistema mostra "expira em N dias" com o número correto, e e-mail e WhatsApp são enviados.
 - No dia D a licença passa a EM CARÊNCIA e o aviso mostra a data de suspensão = D+5.
