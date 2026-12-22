@@ -4,7 +4,7 @@
 |---|---|
 | Sistema | Andrômeda |
 | Módulo | Financeiro: licenças, contas a receber e integração com Mercado Pago |
-| Status | Rascunho — decisões de negócio de 22/12/2026 incorporadas |
+| Status | Regras de negócio definidas — falta só confirmar a cobrança automática no cartão (seção 9) |
 | Data | 22/12/2026 |
 
 ## 0. Regras de negócio definidas
@@ -12,8 +12,11 @@
 | Tema | Decisão |
 |---|---|
 | Liberação da licença | A licença paga **só é liberada após o pagamento confirmado**. |
-| Período gratuito | Todo cliente novo tem **30 dias gratuitos**. |
-| Plano | **Mensalidade**: após os 30 dias gratuitos, o cliente paga o valor mensal para continuar usando. |
+| Período gratuito | Todo cliente novo tem **30 dias gratuitos**, mas **precisa cadastrar um cartão** para começar. |
+| Plano | Plano único: **R$ 49,90 por mês**, **sem limite de usuários**. Após os 30 dias gratuitos, o cliente paga a mensalidade para continuar usando. |
+| Pagamento na carência | O novo mês conta a partir do **vencimento anterior**, e não da data do pagamento. |
+| Estorno | A licença é **suspensa**. |
+| Revendedores | **Não há** revendedores nem comissões. |
 | Avisos antes do vencimento | Aviso **dentro do Andrômeda** de que a licença irá expirar em **5, 4, 3, 2 e 1 dia(s)**. |
 | Prazo de carência | No dia da expiração começa o aviso de que **o sistema será suspenso na data X** (data da expiração + 5 dias). |
 | Suspensão | Passados os **5 dias** sem pagamento, a licença é **suspensa automaticamente**. |
@@ -60,7 +63,7 @@ O Andrômeda passa a ser a fonte única de verdade sobre "quem pagou, quanto, qu
 | **Título a receber** | O lançamento no contas a receber gerado pela licença: valor, vencimento, situação. |
 | **Cobrança** | O pedido de pagamento criado no Mercado Pago (link, Pix ou boleto) ligado ao título. |
 | **Pagamento** | O pagamento de fato, como informado pelo Mercado Pago: valor bruto, taxas, valor líquido, meio, data. |
-| **Canal de venda** | Origem da venda: venda direta (site/WhatsApp/link), Mercado Livre, revenda etc. |
+| **Canal de venda** | Origem da venda: venda direta (site/WhatsApp/link) ou Mercado Livre (após o CNPJ). Não há revenda. |
 
 Relação: **Cliente 1—N Licenças**; **Licença 1—N Títulos** (um por período, na renovação); **Título 1—N Cobranças** (uma nova se a anterior expirar); **Cobrança 1—N Pagamentos** (tentativas, estornos).
 
@@ -122,12 +125,14 @@ Relação: **Cliente 1—N Licenças**; **Licença 1—N Títulos** (um por per�
 
 **Decidido:** a licença paga só é liberada após o pagamento confirmado. Se o cliente estiver suspenso, a reativação é automática assim que o pagamento é aprovado.
 
-**Contagem do novo período (sugestão a confirmar):** o novo mês conta a partir do **vencimento anterior**, e não da data do pagamento, para quem paga durante a carência não ganhar dias extras. Para quem estava suspenso, conta a partir da data do pagamento.
+**Contagem do novo período (decidido):** quem paga durante a carência tem o novo mês contado a partir do **vencimento anterior**, e não da data do pagamento, para não ganhar dias extras. Exemplo: venceu em 10/03 e pagou em 13/03 → a licença vale até 10/04. Para quem já estava suspenso, o novo mês conta a partir da data do pagamento (sugestão; o cliente suspenso não usou o sistema).
 
 ## 5. Requisitos funcionais
 
 ### RF00 — Período gratuito
-Todo cliente novo recebe 30 dias de uso gratuito, registrados na licença com data de início e de fim. O período gratuito não gera título a receber; o primeiro título é o da primeira mensalidade.
+Todo cliente novo recebe 30 dias de uso gratuito, registrados na licença com data de início e de fim. O período gratuito não gera título a receber; o primeiro título é o da primeira mensalidade (R$ 49,90).
+
+**Cadastro de cartão obrigatório:** para começar o período gratuito, o cliente cadastra um cartão de crédito. O cartão é capturado pelo próprio Mercado Pago (formulário/checkout do Mercado Pago); o Andrômeda guarda apenas a referência que o Mercado Pago devolve (cliente e cartão salvos), nunca o número do cartão. Ao cadastrar, pode-se fazer uma verificação do cartão sem cobrança definitiva, para evitar cartões inválidos.
 
 ### RF01 — Geração do título
 Cinco dias antes do fim do período gratuito ou do mês pago, o sistema cria automaticamente o título da mensalidade seguinte, com cliente, plano, valor, vencimento (= data de expiração da licença) e canal de venda. Nenhuma licença paga pode existir sem título.
@@ -165,7 +170,7 @@ O Andrômeda expõe um endereço para receber as notificações de pagamento do 
 | `pending`, `in_process`, `authorized` | Aguardando pagamento / em análise | Mantém situação atual |
 | `approved` | **Pago** | Ativa / renova |
 | `rejected`, `cancelled` | Pendente (cobrança falhou) | Mantém; alerta para nova cobrança |
-| `refunded` | **Estornado** | Suspende ou cancela (regra a definir) |
+| `refunded` | **Estornado** | **Suspende** (decidido) |
 | `charged_back`, `in_mediation` | **Em disputa** | Suspende; alerta à gestão |
 
 ### RF06 — Registro de valores
@@ -182,7 +187,12 @@ O resultado fica num relatório de conciliação com pendências para análise.
 Pagamento recebido fora do Mercado Pago (ex.: transferência direta) pode ter baixa manual, com comprovante anexado, usuário responsável e motivo registrados. Restrito a perfis autorizados.
 
 ### RF09 — Renovação mensal
-A licença é mensal. A cada mês, 5 dias antes do vencimento, o sistema gera o título e a cobrança do mês seguinte (RF01). Avaliar oferecer ao cliente a assinatura recorrente do Mercado Pago no cartão, para a renovação ser cobrada automaticamente.
+A licença é mensal, R$ 49,90, sem limite de usuários. A cada mês, 5 dias antes do vencimento, o sistema gera o título e a cobrança do mês seguinte (RF01).
+
+**Cobrança automática no cartão (recomendado, a confirmar):** como o cliente já cadastra o cartão no início, a mensalidade pode ser cobrada automaticamente nesse cartão no dia do vencimento, usando a **assinatura do Mercado Pago** (que já suporta período gratuito de 30 dias). Nesse caso:
+- de D-5 a D-1 o aviso passa a ser "Sua mensalidade de R$ 49,90 será cobrada no cartão final XXXX em N dia(s)";
+- se a cobrança no cartão for aprovada, a licença renova sem nenhuma ação do cliente e não entra em carência;
+- se for recusada, a licença entra em carência normalmente e o cliente recebe os avisos com link/Pix/boleto para pagar por outro meio ou trocar o cartão.
 
 ### RF10 — Calendário de cobrança e suspensão
 | Dia (D = data de expiração) | No sistema | E-mail / WhatsApp | Situação da licença |
@@ -243,26 +253,26 @@ Quando a licença for vendida pelo Mercado Livre, o sistema importa o pedido (po
 
 ## 9. Pontos em aberto (para decisão)
 
-1. **Valor da mensalidade** e se haverá planos diferentes (ex.: por nº de usuários).
-2. **Estorno**: a licença é suspensa ou cancelada?
-3. **Revendedores**: haverá revendedores com comissão a controlar?
-4. **Contagem do novo mês** após pagamento na carência: a partir do vencimento anterior (sugerido) ou da data do pagamento?
-5. **Período gratuito** exige cadastro de cartão/forma de pagamento no início ou não?
+1. **Cobrança automática no cartão:** a mensalidade é debitada automaticamente no cartão cadastrado (recomendado, RF09) ou o cliente paga manualmente todo mês pelo link/Pix/boleto?
+2. **Cliente suspenso que paga:** o novo mês conta a partir da data do pagamento (sugerido) ou do vencimento antigo?
 
-**Já decididos (22/12/2026):** liberação só após pagamento; 30 dias gratuitos; mensalidade; avisos de 5 a 1 dia antes; carência de 5 dias com aviso da data de suspensão; suspensão automática; cobrança no sistema, por e-mail e WhatsApp; nota fiscal só na fase do CNPJ.
+**Já decididos (22/12/2026):** liberação só após pagamento; 30 dias gratuitos com cartão cadastrado; plano único de R$ 49,90/mês sem limite de usuários; avisos de 5 a 1 dia antes; carência de 5 dias com aviso da data de suspensão; suspensão automática; pagamento na carência conta do vencimento anterior; estorno suspende a licença; sem revendedores ou comissões; cobrança no sistema, por e-mail e WhatsApp; nota fiscal só na fase do CNPJ.
 
 ## 10. Fases sugeridas
 
 | Fase | Entrega |
 |---|---|
-| 1 | Cadastro de clientes, período gratuito de 30 dias, título e cobrança mensal no Mercado Pago, webhook e liberação automática após pagamento. |
+| 1 | Cadastro de clientes com cartão (via Mercado Pago), período gratuito de 30 dias, título e cobrança mensal no Mercado Pago, webhook e liberação automática após pagamento. |
 | 2 | Avisos no sistema (D-5 a D+5), cobrança por e-mail e WhatsApp, suspensão e reativação automáticas. |
 | 3 | Conciliação diária, painel financeiro, relatórios, estornos e disputas, auditoria completa. |
 | 4 (pós-CNPJ) | Integração com Mercado Livre e emissão de nota fiscal. |
 
 ## 11. Critérios de aceite (fases 1 e 2)
 
-- Cliente novo recebe 30 dias gratuitos, sem título a receber.
+- Cliente novo só inicia o período gratuito após cadastrar um cartão; recebe 30 dias gratuitos, sem título a receber.
+- O título da mensalidade é de R$ 49,90, e o número de usuários do cliente não é limitado.
+- Pagamento feito durante a carência estende a licença a partir do vencimento anterior.
+- Um estorno (`refunded`) suspende a licença.
 - No D-5 do fim do período gratuito é gerado título PENDENTE e cobrança no Mercado Pago (ambiente de teste).
 - De D-5 a D-1 o sistema mostra "expira em N dias" com o número correto, e e-mail e WhatsApp são enviados.
 - No dia D a licença passa a EM CARÊNCIA e o aviso mostra a data de suspensão = D+5.
