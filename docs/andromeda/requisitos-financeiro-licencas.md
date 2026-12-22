@@ -4,8 +4,21 @@
 |---|---|
 | Sistema | Andrômeda |
 | Módulo | Financeiro: licenças, contas a receber e integração com Mercado Pago |
-| Status | Rascunho para validação |
+| Status | Rascunho — decisões de negócio de 22/12/2026 incorporadas |
 | Data | 22/12/2026 |
+
+## 0. Regras de negócio definidas
+
+| Tema | Decisão |
+|---|---|
+| Liberação da licença | A licença paga **só é liberada após o pagamento confirmado**. |
+| Período gratuito | Todo cliente novo tem **30 dias gratuitos**. |
+| Plano | **Mensalidade**: após os 30 dias gratuitos, o cliente paga o valor mensal para continuar usando. |
+| Avisos antes do vencimento | Aviso **dentro do Andrômeda** de que a licença irá expirar em **5, 4, 3, 2 e 1 dia(s)**. |
+| Prazo de carência | No dia da expiração começa o aviso de que **o sistema será suspenso na data X** (data da expiração + 5 dias). |
+| Suspensão | Passados os **5 dias** sem pagamento, a licença é **suspensa automaticamente**. |
+| Canais de cobrança | Aviso no sistema **+ e-mail + WhatsApp**. |
+| Nota fiscal | **Somente na fase do CNPJ.** |
 
 ---
 
@@ -53,11 +66,39 @@ Relação: **Cliente 1—N Licenças**; **Licença 1—N Títulos** (um por per�
 
 ## 4. Fluxo principal
 
+### 4.1 Ciclo de vida da licença
+
 ```
- Emissão da licença
+ Cadastro do cliente
         │
         ▼
- Cria Título a Receber (status: PENDENTE)
+ PERÍODO GRATUITO (30 dias) ──────────────────────────────┐
+        │  D-5 … D-1: avisos "sua licença expira em N dias" │ pagou
+        ▼                                                  │
+ Expira sem pagamento ──► EM CARÊNCIA (5 dias)             │
+        │  aviso diário: "o sistema será suspenso em dd/mm" │ pagou
+        ▼                                                  ▼
+ SUSPENSA  ──────────── pagou ──────────────────────►  ATIVA (mensal, 30 dias)
+                                                          │
+                                   D-5 … D-1 antes do fim │
+                                                          ▼
+                                          Expira sem pagamento ──► EM CARÊNCIA …
+```
+
+| Situação | O cliente usa o sistema? | O que aparece |
+|---|---|---|
+| Período gratuito | Sim | Nos últimos 5 dias: "Seu período gratuito expira em N dias". |
+| Ativa | Sim | Nos últimos 5 dias do mês pago: "Sua licença expira em N dias". |
+| Em carência | Sim, com aviso fixo | "Sua licença expirou em dd/mm. O sistema será suspenso em dd/mm." |
+| Suspensa | Não (só a tela de pagamento) | "Licença suspensa por falta de pagamento", com botão para pagar. |
+
+### 4.2 Fluxo de cobrança e pagamento
+
+```
+ 5 dias antes do vencimento (do período gratuito ou da mensalidade)
+        │
+        ▼
+ Cria Título a Receber da mensalidade (status: PENDENTE)
         │
         ▼
  Cria Cobrança no Mercado Pago  ──►  envia link/Pix/boleto ao cliente
@@ -73,25 +114,42 @@ Relação: **Cliente 1—N Licenças**; **Licença 1—N Títulos** (um por per�
  Andrômeda consulta o pagamento na API do Mercado Pago (confirma os dados)
         │
         ▼
- Atualiza Pagamento + Título (PAGO) + Licença (ATIVA)
+ Atualiza Pagamento + Título (PAGO) + Licença (ATIVA por mais 30 dias)
         │
         ▼
- Notifica o cliente e a equipe; aparece no painel financeiro
+ Remove os avisos; confirma ao cliente; aparece no painel financeiro
 ```
 
-**Decisão a validar:** a licença é liberada **só após o pagamento** (recomendado) ou é liberada na emissão e suspensa se não for paga até o vencimento?
+**Decidido:** a licença paga só é liberada após o pagamento confirmado. Se o cliente estiver suspenso, a reativação é automática assim que o pagamento é aprovado.
+
+**Contagem do novo período (sugestão a confirmar):** o novo mês conta a partir do **vencimento anterior**, e não da data do pagamento, para quem paga durante a carência não ganhar dias extras. Para quem estava suspenso, conta a partir da data do pagamento.
 
 ## 5. Requisitos funcionais
 
-### RF01 — Geração do título na emissão
-Ao emitir uma licença, o sistema cria automaticamente o título a receber com cliente, plano, valor, vencimento e canal de venda. Nenhuma licença paga pode existir sem título.
+### RF00 — Período gratuito
+Todo cliente novo recebe 30 dias de uso gratuito, registrados na licença com data de início e de fim. O período gratuito não gera título a receber; o primeiro título é o da primeira mensalidade.
+
+### RF01 — Geração do título
+Cinco dias antes do fim do período gratuito ou do mês pago, o sistema cria automaticamente o título da mensalidade seguinte, com cliente, plano, valor, vencimento (= data de expiração da licença) e canal de venda. Nenhuma licença paga pode existir sem título.
 
 ### RF02 — Criação da cobrança no Mercado Pago
 O sistema cria a cobrança no Mercado Pago e guarda o identificador retornado. O campo `external_reference` da cobrança deve conter o identificador do título no Andrômeda, para que todo pagamento volte ligado ao título certo.
 Meios previstos: Pix, cartão de crédito (à vista e parcelado), boleto.
 
 ### RF03 — Envio da cobrança ao cliente
-O link de pagamento ou o código Pix é enviado ao cliente por e-mail e/ou WhatsApp, e fica visível na tela da licença para reenvio.
+A cobrança é feita por **três canais ao mesmo tempo**:
+1. **Aviso dentro do Andrômeda** (RF03a), com botão "Pagar agora" que abre o link/Pix do Mercado Pago;
+2. **E-mail**;
+3. **WhatsApp**.
+
+E-mail e WhatsApp seguem o mesmo calendário dos avisos no sistema (RF10) e levam o link de pagamento ou o código Pix. A cobrança também fica visível na tela da licença para reenvio manual.
+
+### RF03a — Avisos dentro do sistema
+- **Antes do vencimento:** dos 5 aos 1 dia antes, aviso em destaque ao entrar no sistema: "Sua licença expira em **N** dia(s) — dd/mm/aaaa". No período gratuito o texto fala em "período gratuito".
+- **Na expiração e na carência:** a partir do dia da expiração, aviso fixo: "Sua licença expirou em dd/mm/aaaa. **O sistema será suspenso em dd/mm/aaaa**" (expiração + 5 dias), com a contagem de dias restantes.
+- **Suspensa:** o cliente só vê a tela de licença suspensa, com o valor devido e o botão de pagamento.
+- O aviso some automaticamente quando o pagamento é aprovado.
+- Os avisos aparecem para todos os usuários do cliente; o administrador do cliente vê também o botão de pagamento.
 
 ### RF04 — Recebimento de notificações (webhook)
 O Andrômeda expõe um endereço para receber as notificações de pagamento do Mercado Pago. Para cada notificação:
@@ -123,13 +181,21 @@ O resultado fica num relatório de conciliação com pendências para análise.
 ### RF08 — Baixa manual excepcional
 Pagamento recebido fora do Mercado Pago (ex.: transferência direta) pode ter baixa manual, com comprovante anexado, usuário responsável e motivo registrados. Restrito a perfis autorizados.
 
-### RF09 — Renovação e recorrência
-Para licenças com vigência, o sistema gera o título do próximo período com antecedência configurável (ex.: 10 dias antes) e cria a nova cobrança. Avaliar uso de assinatura recorrente do Mercado Pago para cartão.
+### RF09 — Renovação mensal
+A licença é mensal. A cada mês, 5 dias antes do vencimento, o sistema gera o título e a cobrança do mês seguinte (RF01). Avaliar oferecer ao cliente a assinatura recorrente do Mercado Pago no cartão, para a renovação ser cobrada automaticamente.
 
-### RF10 — Inadimplência
-- Lembretes automáticos antes e depois do vencimento (ex.: D-3, D0, D+3, D+7).
-- Após prazo de tolerância configurável, a licença é suspensa automaticamente.
-- Ao pagar, a licença é reativada automaticamente.
+### RF10 — Calendário de cobrança e suspensão
+| Dia (D = data de expiração) | No sistema | E-mail / WhatsApp | Situação da licença |
+|---|---|---|---|
+| D-5 | "Expira em 5 dias" | Envia cobrança | Ativa / gratuita |
+| D-4, D-3, D-2, D-1 | "Expira em N dia(s)" | Lembrete diário | Ativa / gratuita |
+| D | "Expirou hoje. Será suspensa em dd/mm (D+5)" | Aviso de expiração | **Em carência** |
+| D+1 a D+4 | "Será suspensa em dd/mm — faltam N dias" | Lembrete diário | Em carência |
+| D+5 | Tela de licença suspensa | Aviso de suspensão | **Suspensa** |
+
+- A suspensão em D+5 é automática.
+- Ao pagar, em qualquer momento, a licença volta a ATIVA automaticamente e os avisos param.
+- Os prazos (5 dias de aviso, 5 dias de carência) ficam parametrizados, mas o padrão é o definido acima.
 
 ### RF11 — Painel financeiro
 Indicadores mínimos, filtráveis por período, plano, canal de venda e cliente:
@@ -171,31 +237,37 @@ Quando a licença for vendida pelo Mercado Livre, o sistema importa o pedido (po
 
 - Conta Mercado Pago (vinculada ao CNPJ assim que disponível) e aplicação criada no painel de desenvolvedores, com credenciais de teste e de produção.
 - Endereço do webhook cadastrado no painel do Mercado Pago, com evento **Pagamentos** marcado.
-- Parâmetros do Andrômeda: prazo de vencimento, tolerância de inadimplência, calendário de lembretes, antecedência de renovação, meios de pagamento aceitos.
+- Parâmetros do Andrômeda: dias do período gratuito (30), dias de aviso antes do vencimento (5), dias de carência (5), valor da mensalidade, meios de pagamento aceitos.
+- Envio de e-mail: serviço de e-mail transacional (remetente com domínio próprio).
+- Envio de WhatsApp: **WhatsApp Business API** (oficial, via Meta ou parceiro), com modelos de mensagem aprovados para cobrança. Envio por WhatsApp pessoal não é recomendado (risco de bloqueio do número).
 
 ## 9. Pontos em aberto (para decisão)
 
-1. A licença é liberada só após o pagamento, ou na emissão com suspensão se não pagar?
-2. Quais planos e vigências existirão (mensal, anual, vitalícia)? Haverá parcelamento com ou sem juros para o cliente?
-3. Em caso de estorno, a licença é suspensa ou cancelada?
-4. Prazo de tolerância antes de suspender por inadimplência.
-5. Canais de envio da cobrança: e-mail, WhatsApp ou ambos?
-6. Haverá revendedores/comissões a controlar?
-7. Emissão de nota fiscal: entra nesta fase ou na fase do CNPJ?
+1. **Valor da mensalidade** e se haverá planos diferentes (ex.: por nº de usuários).
+2. **Estorno**: a licença é suspensa ou cancelada?
+3. **Revendedores**: haverá revendedores com comissão a controlar?
+4. **Contagem do novo mês** após pagamento na carência: a partir do vencimento anterior (sugerido) ou da data do pagamento?
+5. **Período gratuito** exige cadastro de cartão/forma de pagamento no início ou não?
+
+**Já decididos (22/12/2026):** liberação só após pagamento; 30 dias gratuitos; mensalidade; avisos de 5 a 1 dia antes; carência de 5 dias com aviso da data de suspensão; suspensão automática; cobrança no sistema, por e-mail e WhatsApp; nota fiscal só na fase do CNPJ.
 
 ## 10. Fases sugeridas
 
 | Fase | Entrega |
 |---|---|
-| 1 | Cadastro de clientes/planos, emissão de licença com título a receber, cobrança no Mercado Pago, webhook e baixa automática. |
-| 2 | Conciliação diária, painel financeiro, relatórios, inadimplência e suspensão automática. |
-| 3 | Renovação/recorrência, estornos e disputas, auditoria completa. |
+| 1 | Cadastro de clientes, período gratuito de 30 dias, título e cobrança mensal no Mercado Pago, webhook e liberação automática após pagamento. |
+| 2 | Avisos no sistema (D-5 a D+5), cobrança por e-mail e WhatsApp, suspensão e reativação automáticas. |
+| 3 | Conciliação diária, painel financeiro, relatórios, estornos e disputas, auditoria completa. |
 | 4 (pós-CNPJ) | Integração com Mercado Livre e emissão de nota fiscal. |
 
-## 11. Critérios de aceite (fase 1)
+## 11. Critérios de aceite (fases 1 e 2)
 
-- Emitir uma licença gera título PENDENTE e cobrança no Mercado Pago (ambiente de teste).
-- Pagar a cobrança de teste muda o título para PAGO e a licença para ATIVA, sem ação manual, em até 1 minuto.
+- Cliente novo recebe 30 dias gratuitos, sem título a receber.
+- No D-5 do fim do período gratuito é gerado título PENDENTE e cobrança no Mercado Pago (ambiente de teste).
+- De D-5 a D-1 o sistema mostra "expira em N dias" com o número correto, e e-mail e WhatsApp são enviados.
+- No dia D a licença passa a EM CARÊNCIA e o aviso mostra a data de suspensão = D+5.
+- Em D+5 sem pagamento a licença fica SUSPENSA e o cliente só vê a tela de pagamento.
+- Pagar a cobrança de teste muda o título para PAGO e a licença para ATIVA, sem ação manual, em até 1 minuto, inclusive se estava suspensa; os avisos somem.
 - Reenviar a mesma notificação não duplica a baixa.
 - Uma notificação com assinatura inválida é rejeitada e registrada.
 - O valor bruto, a taxa e o valor líquido aparecem corretamente no título.
