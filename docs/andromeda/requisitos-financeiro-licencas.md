@@ -40,7 +40,7 @@ O Andrômeda passa a ser a fonte única de verdade sobre "quem pagou, quanto, qu
 - Integração com o Mercado Pago (criação de cobranças e recebimento de notificações).
 - Conciliação automática diária.
 - Painel e relatórios financeiros.
-- Renovações (licenças com vigência e cobrança recorrente).
+- Período gratuito de 30 dias, renovação mensal, avisos, carência e suspensão automática.
 - Estornos, cancelamentos e chargebacks.
 
 **Fase posterior (após o CNPJ)**
@@ -55,7 +55,7 @@ O Andrômeda passa a ser a fonte única de verdade sobre "quem pagou, quanto, qu
 | Conceito | Descrição |
 |---|---|
 | **Cliente** | Quem compra a licença (PF ou PJ), com CPF/CNPJ, e-mail e telefone. |
-| **Plano / Produto** | O tipo de licença vendida: preço, vigência (mensal, anual, vitalícia), nº de usuários. |
+| **Plano / Produto** | O tipo de licença vendida: valor da mensalidade e, se houver, nº de usuários. Vigência mensal. |
 | **Licença** | A licença emitida para um cliente: chave, plano, vigência, situação (ativa, suspensa, expirada, cancelada). |
 | **Título a receber** | O lançamento no contas a receber gerado pela licença: valor, vencimento, situação. |
 | **Cobrança** | O pedido de pagamento criado no Mercado Pago (link, Pix ou boleto) ligado ao título. |
@@ -134,7 +134,7 @@ Cinco dias antes do fim do período gratuito ou do mês pago, o sistema cria aut
 
 ### RF02 — Criação da cobrança no Mercado Pago
 O sistema cria a cobrança no Mercado Pago e guarda o identificador retornado. O campo `external_reference` da cobrança deve conter o identificador do título no Andrômeda, para que todo pagamento volte ligado ao título certo.
-Meios previstos: Pix, cartão de crédito (à vista e parcelado), boleto.
+Meios previstos: Pix, cartão de crédito e boleto. Como a cobrança é mensal, não há parcelamento.
 
 ### RF03 — Envio da cobrança ao cliente
 A cobrança é feita por **três canais ao mesmo tempo**:
